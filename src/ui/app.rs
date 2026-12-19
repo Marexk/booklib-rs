@@ -129,7 +129,7 @@ pub fn run_app(paths: PortablePaths) -> Result<(), Box<dyn std::error::Error>> {
     let covers_dir = paths.covers_dir.clone();
     let ipc_proxy = proxy.clone();
 
-    let main_webview_builder = WebViewBuilder::new_with_web_context(&mut web_context)
+    let main_webview_builder = WebViewBuilder::with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_id, request| {
             let path = request.uri().path();
             if path == "/" || path == "/index.html" {
@@ -206,7 +206,7 @@ pub fn run_app(paths: PortablePaths) -> Result<(), Box<dyn std::error::Error>> {
                     {
                         let wid = win.id();
                         let nav_proxy = proxy.clone();
-                        let oauth_builder = WebViewBuilder::new_with_web_context(&mut web_context)
+                        let oauth_builder = WebViewBuilder::with_web_context(&mut web_context)
                             .with_navigation_handler(move |nav_url: String| {
                                 if nav_url.contains("/ap/maplanding")
                                     && nav_url.contains("openid.oa2.authorization_code=")
@@ -250,7 +250,7 @@ pub fn run_app(paths: PortablePaths) -> Result<(), Box<dyn std::error::Error>> {
                         .build(event_loop_window_target)
                     {
                         let wid = win.id();
-                        let portal_builder = WebViewBuilder::new_with_web_context(&mut web_context)
+                        let portal_builder = WebViewBuilder::with_web_context(&mut web_context)
                             .with_initialization_script(PORTAL_BAR_JS)
                             .with_url(&url);
                         if let Ok(wv) = build_webview_for_window(portal_builder, &win)

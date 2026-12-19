@@ -346,9 +346,14 @@
             <label><input type="checkbox" id="chkPreAmazon" /> Cuenta pre-Amazon (solo US/UK/DE)</label>
             <button class="btn btn-primary" id="btnStartLogin">Iniciar sesión en WebView2</button>
           </div>
+          <div class="form-row">
+            <input type="text" id="liveOAuthUrl" readonly style="flex:1;font-family:Consolas,monospace;font-size:12px" placeholder="Aquí aparecerá en vivo la URL actual de la ventana de login (copiable en todo momento)" />
+            <button class="btn" id="btnCopyLiveUrl">Copiar URL</button>
+            <button class="btn" id="btnOpenExternalLogin">Abrir en navegador</button>
+          </div>
           <div class="form-row" style="margin-bottom:0">
-            <input type="text" id="manualUrlInput" style="flex:1" placeholder="Respaldo manual: pega aquí la URL /ap/maplanding si no se capturó automáticamente" />
-            <button class="btn" id="btnManualUrl">Registrar URL</button>
+            <input type="text" id="manualUrlInput" style="flex:1;font-family:Consolas,monospace;font-size:12px" placeholder="Respaldo manual: pega aquí la URL final (/ap/maplanding?openid.oa2.authorization_code=...)" />
+            <button class="btn btn-primary" id="btnManualUrl">Registrar URL</button>
           </div>
         </div>
 
@@ -615,6 +620,14 @@
         document.getElementById("btnCancel").style.display = "none";
         document.getElementById("statusText").textContent = "Cola finalizada";
         break;
+      case "oauth_url_updated": {
+        const liveInput = document.getElementById("liveOAuthUrl");
+        liveInput.value = ev.url;
+        if (ev.has_code) {
+          document.getElementById("manualUrlInput").value = ev.url;
+        }
+        break;
+      }
       case "sync_status":
         document.getElementById("statusText").textContent = ev.busy ? ev.message : "Listo";
         document.getElementById("btnSync").disabled = ev.busy;
@@ -673,6 +686,21 @@
       marketplace: document.getElementById("regionSelect").value,
       pre_amazon: document.getElementById("chkPreAmazon").checked
     });
+  };
+  document.getElementById("btnCopyLiveUrl").onclick = () => {
+    const inp = document.getElementById("liveOAuthUrl");
+    if (!inp.value) return;
+    inp.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(inp.value).catch(() => document.execCommand("copy"));
+    } else {
+      document.execCommand("copy");
+    }
+    appendLog("info", "URL de login copiada al portapapeles.");
+  };
+  document.getElementById("btnOpenExternalLogin").onclick = () => {
+    const val = document.getElementById("liveOAuthUrl").value.trim();
+    if (val) post({ cmd: "open_external_url", url: val });
   };
   document.getElementById("btnManualUrl").onclick = () => {
     const val = document.getElementById("manualUrlInput").value.trim();

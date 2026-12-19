@@ -60,30 +60,21 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/booklib-rs | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" dist/booklib-rs/
-          Copy-Item README.md dist/booklib-rs/
-          Compress-Archive -Path dist/booklib-rs/* -DestinationPath "dist/${{ matrix.archive_name }}" -Force
-          $hash = (Get-FileHash "dist/${{ matrix.archive_name }}" -Algorithm SHA256).Hash.ToLower()
-          "$hash  ${{ matrix.archive_name }}" | Out-File -Encoding ascii "dist/${{ matrix.archive_name }}.sha256"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" -DestinationPath "dist/${{ matrix.archive_name }}" -Force
 
       - name: Package Linux portable TAR.GZ
         if: runner.os == 'Linux'
         run: |
-          mkdir -p dist/booklib-rs
-          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" dist/booklib-rs/
-          chmod +x "dist/booklib-rs/${{ matrix.bin_name }}"
-          cp README.md dist/booklib-rs/
-          tar -czf "dist/${{ matrix.archive_name }}" -C dist booklib-rs
-          (cd dist && sha256sum "${{ matrix.archive_name }}" > "${{ matrix.archive_name }}.sha256")
+          mkdir -p dist
+          chmod +x "target/${{ matrix.target }}/release/${{ matrix.bin_name }}"
+          tar -czf "dist/${{ matrix.archive_name }}" -C "target/${{ matrix.target }}/release" "${{ matrix.bin_name }}"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: |
-            dist/${{ matrix.archive_name }}
-            dist/${{ matrix.archive_name }}.sha256
+          path: dist/${{ matrix.archive_name }}
 
   release:
     name: Publish GitHub Release
@@ -104,4 +95,3 @@ jobs:
           files: |
             release-assets/*.zip
             release-assets/*.tar.gz
-            release-assets/*.sha256

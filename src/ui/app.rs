@@ -24,6 +24,7 @@ use wry::{WebContext, WebView, WebViewBuilder};
 
 const MAIN_HTML: &str = include_str!("../../assets/index.html");
 const PORTAL_BAR_JS: &str = include_str!("../../assets/portal_bar.js");
+const OAUTH_BAR_JS: &str = include_str!("../../assets/oauth_bar.js");
 
 /// Custom event loop messages routed back to the GUI thread.
 #[derive(Debug)]
@@ -34,6 +35,7 @@ enum AppEvent {
         url: String,
         title: String,
     },
+    OAuthUrlChanged(String),
     OAuthCodeCaptured(String),
     OpenPortalWindow {
         url: String,
@@ -203,19 +205,25 @@ pub fn run_app(paths: PortablePaths) -> Result<(), Box<dyn std::error::Error>> {
                     }
                     if let Ok(win) = WindowBuilder::new()
                         .with_title(title)
-                        .with_inner_size(LogicalSize::new(520.0, 740.0))
+                        .with_inner_size(LogicalSize::new(560.0, 780.0))
                         .build(event_loop_window_target)
                     {
                         let wid = win.id();
                         let nav_proxy = proxy.clone();
+                        let ipc_oauth_proxy = proxy.clone();
                         let oauth_builder = WebViewBuilder::with_web_context(&mut web_context)
-                            .with_navigation_handler(move |nav_url: String| {
-                                if nav_url.contains("/ap/maplanding")
-                                    && nav_url.contains("openid.oa2.authorization_code=")
-                                {
-                                    let _ = nav_proxy.send_event(AppEvent::OAuthCodeCaptured(nav_url));
-                                    return false;
+                            .with_initialization_script(OAUTH_BAR_JS)
+                            .with_ipc_handler(move |req| {
+                                if let Ok(cmd) = serde_json::from_str::<UiCommand>(req.body()) {
+                                    let _ = ipc_oauth_proxy.send_event(AppEvent::UiCommand(cmd));
                                 }
+                            })
+                            .with_navigation_handler(move |nav_url: String| {
+                                let _ = nav_proxy.send_event(AppEvent::OAuthUrlChanged(nav_url.clone()));
+                                if nav_url.contains("openid.oa2.authorization_code=") {
+                                    let _ = nav_proxy.send_event(AppEvent::OAuthCodeCaptured(nav_url));
+                                }
+                                // Always return true so WebView2 never kills the renderer with RESULT_CODE_KILLED_BAD_MESSAGE
                                 true
                             })
                             .with_url(&url);
@@ -225,6 +233,18 @@ pub fn run_app(paths: PortablePaths) -> Result<(), Box<dyn std::error::Error>> {
                             oauth_window_id = Some(wid);
                         }
                     }
+                }
+                AppEvent::OAuthUrlChanged(nav_url) => {
+                    let has_code = nav_url.contains("openid.oa2.authorization_code=");
+                    if let Some(oid) = oauth_window_id {
+                        if let Some((win, _)) = secondary_windows.get(&oid) {
+                            win.set_title(&format!("Login OAuth — {}", nav_url));
+                        }
+                    }
+                    let _ = proxy.send_event(AppEvent::PushToMainUi(UiEvent::OAuthUrlUpdated {
+                        url: nav_url,
+                        has_code,
+                    }));
                 }
                 AppEvent::OAuthCodeCaptured(callback_url) => {
                     if let Some(old_id) = oauth_window_id.take() {
@@ -308,6 +328,10 @@ fn handle_command(
             Ok(session) => {
                 let url = session.auth_url.clone();
                 *state.pending_oauth.lock().unwrap() = Some(session);
+                emit(UiEvent::OAuthUrlUpdated {
+                    url: url.clone(),
+                    has_code: false,
+                });
                 let _ = proxy.send_event(AppEvent::OpenOAuthWindow {
                     url,
                     title: format!("Iniciar sesión — Audible {}", marketplace.meta().label),
@@ -618,6 +642,9 @@ fn handle_command(
                 title,
             });
         }
+        UiCommand::OpenExternalUrl { url } => {
+            open_external_url(&url);
+        }
         UiCommand::OpenDownloadsFolder => {
             open_in_file_manager(&state.paths.downloads_dir);
         }
@@ -658,5 +685,22 @@ fn build_webview_for_window(
             .default_vbox()
             .expect("GTK default_vbox must exist on Linux");
         builder.build_gtk(vbox)
+    }
+}
+
+fn open_external_url(url: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
 }

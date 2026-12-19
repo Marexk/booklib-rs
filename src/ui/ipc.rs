@@ -65,6 +65,9 @@ pub enum UiCommand {
     OpenAccountWebPortal {
         url: Option<String>,
     },
+    OpenExternalUrl {
+        url: String,
+    },
     OpenDownloadsFolder,
     OpenDataFolder,
 }
@@ -98,6 +101,11 @@ pub enum UiEvent {
         state: BookState,
     },
     PipelineFinished,
+    #[serde(rename = "oauth_url_updated")]
+    OAuthUrlUpdated {
+        url: String,
+        has_code: bool,
+    },
     SyncStatus {
         busy: bool,
         message: String,

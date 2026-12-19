@@ -1,0 +1,107 @@
+name: Build & Release (Windows & Linux)
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (x86_64-msvc)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin_name: booklib-rs.exe
+            archive_name: booklib-rs-windows-x86_64-portable.zip
+          - name: Linux (x86_64-gnu)
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bin_name: booklib-rs
+            archive_name: booklib-rs-linux-x86_64-portable.tar.gz
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux WebKitGTK & GTK3 dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            pkg-config \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package Windows portable ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/booklib-rs | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" dist/booklib-rs/
+          Copy-Item README.md dist/booklib-rs/
+          Compress-Archive -Path dist/booklib-rs/* -DestinationPath "dist/${{ matrix.archive_name }}" -Force
+          $hash = (Get-FileHash "dist/${{ matrix.archive_name }}" -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${{ matrix.archive_name }}" | Out-File -Encoding ascii "dist/${{ matrix.archive_name }}.sha256"
+
+      - name: Package Linux portable TAR.GZ
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist/booklib-rs
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" dist/booklib-rs/
+          chmod +x "dist/booklib-rs/${{ matrix.bin_name }}"
+          cp README.md dist/booklib-rs/
+          tar -czf "dist/${{ matrix.archive_name }}" -C dist booklib-rs
+          (cd dist && sha256sum "${{ matrix.archive_name }}" > "${{ matrix.archive_name }}.sha256")
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            dist/${{ matrix.archive_name }}
+            dist/${{ matrix.archive_name }}.sha256
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/*.zip
+            release-assets/*.tar.gz
+            release-assets/*.sha256

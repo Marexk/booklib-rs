@@ -1,0 +1,27 @@
+# Rust / Cargo build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Portable runtime data & downloads (never commit credentials, tokens, DB or audiobooks!)
+/data/
+/dw/
+data/
+dw/
+*.db
+*.db-shm
+*.db-wal
+*.enc
+*.key
+*.aaxc
+*.m4b
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*.log

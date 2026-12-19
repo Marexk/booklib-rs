@@ -48,15 +48,3 @@ sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.
 cargo build --release
 # Binario portable en: target/release/booklib-rs
 ```
-
-## Releases Automáticos con GitHub Actions
-
-El repositorio incluye `.github/workflows/release.yml`, que compila en cada `push`/PR y publica automáticamente un **GitHub Release** con paquetes portables (`.zip` para Windows, `.tar.gz` para Linux y sus checksums `.sha256`) al subir un tag `v*`:
-
-```bash
-git init
-git add .
-git commit -m "Initial portable booklib-rs"
-git tag v0.1.0
-git push origin main --tags
-```

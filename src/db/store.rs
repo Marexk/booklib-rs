@@ -69,6 +69,7 @@ pub struct BookRecord {
     pub subtitle: String,
     pub authors: String,
     pub narrators: String,
+    pub series_asin: String,
     pub series_name: String,
     pub series_seq: String,
     pub publisher: String,
@@ -281,7 +282,7 @@ impl LibraryStore {
             "
             SELECT
                 asin, profile_key, title, subtitle, authors, narrators,
-                series_name, series_seq, publisher, summary, language,
+                series_asin, series_name, series_seq, publisher, summary, language,
                 purchase_date, release_date, runtime_secs, file_size_bytes,
                 cover_url, cover_file, sku, state, download_stem,
                 license_key, license_iv, quality, channels_suffix
@@ -292,7 +293,7 @@ impl LibraryStore {
         )?;
 
         let rows = stmt.query_map(params![profile_key], |row| {
-            let state_str: String = row.get(18)?;
+            let state_str: String = row.get(19)?;
             Ok(BookRecord {
                 asin: row.get(0)?,
                 profile_key: row.get(1)?,
@@ -300,24 +301,25 @@ impl LibraryStore {
                 subtitle: row.get(3)?,
                 authors: row.get(4)?,
                 narrators: row.get(5)?,
-                series_name: row.get(6)?,
-                series_seq: row.get(7)?,
-                publisher: row.get(8)?,
-                summary: row.get(9)?,
-                language: row.get(10)?,
-                purchase_date: row.get(11)?,
-                release_date: row.get(12)?,
-                runtime_secs: row.get(13)?,
-                file_size_bytes: row.get(14)?,
-                cover_url: row.get(15)?,
-                cover_file: row.get(16)?,
-                sku: row.get(17)?,
+                series_asin: row.get(6)?,
+                series_name: row.get(7)?,
+                series_seq: row.get(8)?,
+                publisher: row.get(9)?,
+                summary: row.get(10)?,
+                language: row.get(11)?,
+                purchase_date: row.get(12)?,
+                release_date: row.get(13)?,
+                runtime_secs: row.get(14)?,
+                file_size_bytes: row.get(15)?,
+                cover_url: row.get(16)?,
+                cover_file: row.get(17)?,
+                sku: row.get(18)?,
                 state: BookState::from_str(&state_str),
-                download_stem: row.get(19)?,
-                license_key: row.get(20)?,
-                license_iv: row.get(21)?,
-                quality: row.get(22)?,
-                channels_suffix: row.get(23)?,
+                download_stem: row.get(20)?,
+                license_key: row.get(21)?,
+                license_iv: row.get(22)?,
+                quality: row.get(23)?,
+                channels_suffix: row.get(24)?,
             })
         })?;
 
@@ -449,6 +451,69 @@ impl LibraryStore {
             }
             None => Ok(None),
         }
+    }
+
+
+    pub fn list_series_raw_products(
+        &self,
+        profile_key: &str,
+        series_asin: &str,
+    ) -> Result<Vec<String>, DbError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT raw_product_json FROM books
+             WHERE profile_key = ?1 AND series_asin = ?2 AND raw_product_json != '{}'
+             ORDER BY CAST(series_seq AS REAL) ASC, series_seq ASC, title ASC",
+        )?;
+        let rows = stmt.query_map(params![profile_key, series_asin], |r| r.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Extracts ordered child part ASINs for multi-part audiobooks from `raw_product_json`.
+    pub fn multipart_part_asins(
+        &self,
+        profile_key: &str,
+        asin: &str,
+    ) -> Result<Vec<String>, DbError> {
+        let raw: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT raw_product_json FROM books WHERE profile_key = ?1 AND asin = ?2",
+                params![profile_key, asin],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(raw_json) = raw else {
+            return Ok(Vec::new());
+        };
+        let Ok(product) = serde_json::from_str::<ApiProduct>(&raw_json) else {
+            return Ok(Vec::new());
+        };
+        let mut parts: Vec<(i32, String)> = product
+            .relationships
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|r| {
+                r.relationship_to_product.as_deref() == Some("child")
+                    && (r.content_delivery_type.as_deref() == Some("AudioPart")
+                        || r.relationship_type.as_deref() == Some("component"))
+            })
+            .filter_map(|r| {
+                let part_asin = r.asin?;
+                let order = r
+                    .sort
+                    .as_deref()
+                    .or(r.sequence.as_deref())
+                    .and_then(|s| s.parse::<i32>().ok())
+                    .unwrap_or(0);
+                Some((order, part_asin))
+            })
+            .collect();
+        parts.sort_by_key(|(ord, _)| *ord);
+        Ok(parts.into_iter().map(|(_, a)| a).collect())
     }
 
     /// Reconciles database status against actual files present in `dw/`.

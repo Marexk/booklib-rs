@@ -67,6 +67,7 @@ impl BackendState {
                 device_name: p.device_name.clone(),
                 pre_amazon: p.pre_amazon,
                 web_library_url: p.marketplace.web_library_url(),
+                web_home_url: p.marketplace.web_home_url(),
             })
             .collect()
     }
@@ -82,6 +83,7 @@ impl BackendState {
             data_dir: self.paths.data_dir.to_string_lossy().to_string(),
             downloads_dir: self.paths.downloads_dir.to_string_lossy().to_string(),
             webview2_dir: self.paths.webview2_dir.to_string_lossy().to_string(),
+            logs_dir: self.paths.logs_dir.to_string_lossy().to_string(),
         }
     }
 }

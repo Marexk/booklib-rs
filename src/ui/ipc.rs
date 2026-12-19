@@ -13,6 +13,7 @@ pub struct ProfileSummary {
     pub device_name: String,
     pub pre_amazon: bool,
     pub web_library_url: String,
+    pub web_home_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -21,6 +22,7 @@ pub struct PathsSummary {
     pub data_dir: String,
     pub downloads_dir: String,
     pub webview2_dir: String,
+    pub logs_dir: String,
 }
 
 /// Commands invoked from the WebView2 frontend via `window.ipc.postMessage(JSON.stringify(...))`.

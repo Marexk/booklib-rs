@@ -272,7 +272,8 @@
     <div class="portal-card">
       <h3>Mi Cuenta Web</h3>
       <p>Abre tu cuenta y biblioteca directamente en una ventana WebView2 portable sin salir de la app.</p>
-      <button class="btn btn-blue" id="btnOpenPortalSidebar">Abrir Portal Web</button>
+      <button class="btn btn-blue" id="btnOpenPortalSidebar">Mi Biblioteca Web</button>
+      <button class="btn" id="btnOpenHomeSidebar">Inicio / Tienda Web</button>
     </div>
 
     <div class="portable-tag" id="portableHint">
@@ -378,7 +379,10 @@
             <label><input type="checkbox" id="chkKeepAaxc" /> Conservar archivo .aaxc original tras procesar</label>
           </div>
           <div class="form-row">
-            <label><input type="checkbox" id="chkExportJson" /> Exportar metadatos JSON de capítulos y producto en dw/</label>
+            <label><input type="checkbox" id="chkExportJson" /> Exportar metadatos JSON (capítulos, producto y series) en dw/</label>
+          </div>
+          <div class="form-row">
+            <label><input type="checkbox" id="chkMultiPart" /> Descargar audiolibros multiparte como archivos separados</label>
           </div>
           <div class="form-row">
             <label><input type="checkbox" id="chkAutoRefresh" /> Renovar token OAuth automáticamente</label>
@@ -560,12 +564,14 @@
     document.getElementById("chkAutoDecrypt").checked = !!state.settings.auto_decrypt_to_m4b;
     document.getElementById("chkKeepAaxc").checked = !!state.settings.keep_encrypted_aaxc;
     document.getElementById("chkExportJson").checked = !!state.settings.export_metadata_json;
+    document.getElementById("chkMultiPart").checked = !!state.settings.multi_part_download;
     document.getElementById("chkAutoRefresh").checked = !!state.settings.auto_refresh_token;
     if (state.paths.root_dir) {
       document.getElementById("pathsInfo").innerHTML = `
         Raíz ejecutable: ${state.paths.root_dir}<br>
         Datos (DB/Config): ${state.paths.data_dir}<br>
         Perfil WebView2: ${state.paths.webview2_dir}<br>
+        Logs diarios: ${state.paths.logs_dir}<br>
         Descargas (M4B/JSON): ${state.paths.downloads_dir}
       `;
     }
@@ -638,6 +644,10 @@
   document.getElementById("btnFullResync").onclick = () => post({ cmd: "sync_library", full_resync: true });
   document.getElementById("btnOpenPortalTop").onclick = () => post({ cmd: "open_account_web_portal", url: null });
   document.getElementById("btnOpenPortalSidebar").onclick = () => post({ cmd: "open_account_web_portal", url: null });
+  document.getElementById("btnOpenHomeSidebar").onclick = () => {
+    const active = state.profiles.find(p => p.profile_key === state.activeProfileKey);
+    post({ cmd: "open_account_web_portal", url: active ? active.web_home_url : "https://www.audible.com" });
+  };
   document.getElementById("btnOpenDw").onclick = () => post({ cmd: "open_downloads_folder" });
   document.getElementById("btnOpenDw2").onclick = () => post({ cmd: "open_downloads_folder" });
   document.getElementById("btnOpenData").onclick = () => post({ cmd: "open_data_folder" });
@@ -676,7 +686,7 @@
         auto_decrypt_to_m4b: document.getElementById("chkAutoDecrypt").checked,
         keep_encrypted_aaxc: document.getElementById("chkKeepAaxc").checked,
         export_metadata_json: document.getElementById("chkExportJson").checked,
-        multi_part_download: false,
+        multi_part_download: document.getElementById("chkMultiPart").checked,
         auto_refresh_token: document.getElementById("chkAutoRefresh").checked,
         active_profile_key: state.activeProfileKey
       }

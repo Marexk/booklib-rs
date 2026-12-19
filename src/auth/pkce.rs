@@ -27,7 +27,6 @@ pub struct OAuthSession {
     pub device_serial: String,
     pub client_id_hex: String,
     pub code_verifier: String,
-    pub code_challenge: String,
     pub auth_url: String,
 }
 
@@ -98,7 +97,6 @@ impl OAuthSession {
             device_serial,
             client_id_hex,
             code_verifier,
-            code_challenge,
             auth_url: url.to_string(),
         })
     }

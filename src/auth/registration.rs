@@ -1,5 +1,5 @@
 use crate::api::models::RegistrationResponse;
-use crate::auth::pkce::{encode_client_id, OAuthSession, AUDIBLE_IOS_DEVICE_TYPE};
+use crate::auth::pkce::{OAuthSession, AUDIBLE_IOS_DEVICE_TYPE};
 use crate::config::Marketplace;
 use crate::crypto::vault::{PortableVault, VaultError};
 use chrono::{DateTime, Duration, Utc};
@@ -153,7 +153,7 @@ pub async fn register_device(
             "app_name": APP_NAME
         },
         "auth_data": {
-            "client_id": encode_client_id(&session.device_serial),
+            "client_id": session.client_id_hex,
             "authorization_code": authorization_code,
             "code_verifier": session.code_verifier,
             "code_algorithm": "SHA-256",

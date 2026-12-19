@@ -43,23 +43,6 @@ impl Marketplace {
         }
     }
 
-    pub fn from_code(code: &str) -> Option<Self> {
-        match code.to_ascii_lowercase().as_str() {
-            "us" => Some(Self::Us),
-            "uk" => Some(Self::Uk),
-            "de" => Some(Self::De),
-            "fr" => Some(Self::Fr),
-            "ca" => Some(Self::Ca),
-            "it" => Some(Self::It),
-            "au" => Some(Self::Au),
-            "in" => Some(Self::In),
-            "jp" => Some(Self::Jp),
-            "es" => Some(Self::Es),
-            "br" => Some(Self::Br),
-            _ => None,
-        }
-    }
-
     pub fn supports_pre_amazon(self) -> bool {
         matches!(self, Self::Us | Self::Uk | Self::De)
     }
